@@ -1,4 +1,4 @@
-# User Registration API
+# User API
 
 ## `POST /users/register`
 
@@ -64,5 +64,76 @@ One or more request fields failed validation. The response contains the validati
       "msg": "Invalid Email"
     }
   ]
+}
+```
+
+## `POST /users/login`
+
+Authenticates an existing user with an email address and password, then returns an authentication token and the user.
+
+### Request
+
+Send a JSON body with these fields:
+
+| Field | Required | Rules |
+| --- | --- | --- |
+| `email` | Yes | Must be a valid email address. |
+| `password` | Yes | Must be at least 6 characters long. |
+
+Example:
+
+```json
+{
+  "email": "alex@example.com",
+  "password": "secure123"
+}
+```
+
+Set the request `Content-Type` to `application/json`.
+
+### Responses
+
+#### `200 OK`
+
+Login succeeded. The response contains an authentication token and the user:
+
+```json
+{
+  "token": "<generated-jwt-token>",
+  "user": {
+    "_id": "674a1f2c9b8e3d0012345678",
+    "fullname": {
+      "firstname": "Alex",
+      "lastname": "Rider"
+    },
+    "email": "alex@example.com",
+    "password": "$2b$10$<bcrypt-hash>"
+  }
+}
+```
+
+The current controller includes the stored password hash in the returned user document.
+
+#### `400 Bad Request`
+
+The email or password failed validation. The response contains the validation errors:
+
+```json
+{
+  "errors": [
+    {
+      "msg": "Invalid Email"
+    }
+  ]
+}
+```
+
+#### `401 Unauthorized`
+
+The email address was not found or the password did not match:
+
+```json
+{
+  "message": "Invalid email or password"
 }
 ```
