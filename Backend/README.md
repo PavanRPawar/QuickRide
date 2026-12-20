@@ -137,3 +137,70 @@ The email address was not found or the password did not match:
   "message": "Invalid email or password"
 }
 ```
+
+## `GET /users/profile`
+
+Returns the profile of the authenticated user.
+
+### Authentication
+
+Send the JWT in the `Authorization` header using the Bearer scheme, or as a `token` cookie:
+
+```http
+Authorization: Bearer <generated-jwt-token>
+```
+
+### Responses
+
+#### `200 OK`
+
+Returns the authenticated user's profile:
+
+```json
+{
+  "_id": "674a1f2c9b8e3d0012345678",
+  "fullname": {
+    "firstname": "Alex",
+    "lastname": "Rider"
+  },
+  "email": "alex@example.com"
+}
+```
+
+#### `401 Unauthorized`
+
+The token is missing, invalid, expired, or blacklisted:
+
+```json
+{
+  "message": "Unauthorized"
+}
+```
+
+## `GET /users/logout`
+
+Logs out the authenticated user by clearing the `token` cookie and blacklisting the current token. The blacklist entry expires after 24 hours.
+
+### Authentication
+
+Authenticate using the same `Authorization: Bearer <token>` header or `token` cookie shown for `/users/profile`.
+
+### Responses
+
+#### `200 OK`
+
+```json
+{
+  "message": "Logged out"
+}
+```
+
+#### `401 Unauthorized`
+
+The token is missing, invalid, expired, or blacklisted:
+
+```json
+{
+  "message": "Unauthorized"
+}
+```
