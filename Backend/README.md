@@ -207,57 +207,167 @@ The token is missing, invalid, expired, or blacklisted:
 
 # Captain API
 
-The captain routes are mounted at `/captains`. Only captain registration is currently enabled.
+The captain routes are mounted at `/captains`.
 
 ## `POST /captains/register`
 
 Creates a captain account and returns an authentication token with the created captain.
 
-### Request
+### Request body
 
-Send a JSON body with the following fields:
+Set `Content-Type: application/json`.
 
-| Field | Required | Rules |
-| --- | --- | --- |
-| `fullname.firstname` | Yes | Must be at least 3 characters long. |
-| `fullname.lastname` | No | If provided, must be at least 3 characters long. |
-| `email` | Yes | Must be a valid email address. |
-| `password` | Yes | Must be at least 6 characters long. |
-| `vehicle.color` | Yes | Must be at least 3 characters long. |
-| `vehicle.plate` | Yes | Must be at least 3 characters long. |
-| `vehicle.capacity` | Yes | Must be an integer of at least 1. |
-| `vehicle.vehicleType` | Yes | Must be `car`, `motorcycle`, or `auto`. |
-
-Example:
-
-```json
+```jsonc
 {
   "fullname": {
-    "firstname": "Sam",
-    "lastname": "Rider"
+    "firstname": "Sam", // Required: string with at least 3 characters.
+    "lastname": "Rider" // Optional: if provided, at least 3 characters.
   },
-  "email": "sam@example.com",
-  "password": "secure123",
+  "email": "sam@example.com", // Required: must be a valid email address.
+  "password": "secure123", // Required: at least 6 characters.
   "vehicle": {
-    "color": "Black",
-    "plate": "MH12AB1234",
-    "capacity": 4,
-    "vehicleType": "car"
+    "color": "Black", // Required: at least 3 characters.
+    "plate": "MH12AB1234", // Required: at least 3 characters.
+    "capacity": 4, // Required: integer of at least 1.
+    "vehicleType": "car" // Required: "car", "motorcycle", or "auto".
   }
 }
 ```
-
-Set the request `Content-Type` to `application/json`.
 
 ### Responses
 
 #### `201 Created`
 
-Registration succeeded. The response contains a 24-hour JWT and the created captain:
-
-```json
+```jsonc
 {
-  "token": "<generated-jwt-token>",
+  "token": "<generated-jwt-token>", // JWT expires after 24 hours.
+  "captain": {
+    "_id": "674a1f2c9b8e3d0012345678",
+    "fullname": {
+      "firstname": "Sam",
+      "lastname": "Rider"
+    },
+    "email": "sam@example.com",
+    "status": "inactive", // Default status; allowed values are "active" or "inactive".
+    "vehicle": {
+      "color": "Black",
+      "plate": "MH12AB1234",
+      "capacity": 4,
+      "vehicleType": "car"
+    }
+  }
+}
+```
+
+The hashed password is not included in this response shape because it is excluded by the model's `select: false` setting.
+
+#### `400 Bad Request`
+
+When one or more request fields fail validation:
+
+```jsonc
+{
+  "errors": [
+    {
+      "msg": "Invalid Email" // Example; the message depends on the failed field.
+    }
+  ]
+}
+```
+
+When a captain with the provided email already exists:
+
+```jsonc
+{
+  "message": "Captain already exist"
+}
+```
+
+## `POST /captains/login`
+
+Authenticates a captain with an email address and password.
+
+### Request body
+
+Set `Content-Type: application/json`.
+
+```jsonc
+{
+  "email": "sam@example.com", // Required: must be a valid email address.
+  "password": "secure123" // Required: at least 6 characters.
+}
+```
+
+### Responses
+
+#### `200 OK`
+
+```jsonc
+{
+  "token": "<generated-jwt-token>", // JWT expires after 24 hours.
+  "captain": {
+    "_id": "674a1f2c9b8e3d0012345678",
+    "fullname": {
+      "firstname": "Sam",
+      "lastname": "Rider"
+    },
+    "email": "sam@example.com",
+    "password": "$2b$10$<bcrypt-hash>", // The login query explicitly selects the password field.
+    "status": "inactive",
+    "vehicle": {
+      "color": "Black",
+      "plate": "MH12AB1234",
+      "capacity": 4,
+      "vehicleType": "car"
+    }
+  }
+}
+```
+
+The controller also sets a `token` cookie on successful login.
+
+#### `400 Bad Request`
+
+```jsonc
+{
+  "errors": [
+    {
+      "msg": "Invalid Email" // Example; the message depends on the failed field.
+    }
+  ]
+}
+```
+
+#### `401 Unauthorized`
+
+```jsonc
+{
+  "message": "Invalid email or password"
+}
+```
+
+## `GET /captains/profile`
+
+Returns the authenticated captain's profile.
+
+### Authentication
+
+Send the JWT in the `Authorization` header using the Bearer scheme, or as a `token` cookie:
+
+```http
+Authorization: Bearer <generated-jwt-token>
+```
+
+### Request body
+
+No request body is required.
+
+### Responses
+
+#### `200 OK`
+
+```jsonc
+{
   "captain": {
     "_id": "674a1f2c9b8e3d0012345678",
     "fullname": {
@@ -276,34 +386,42 @@ Registration succeeded. The response contains a 24-hour JWT and the created capt
 }
 ```
 
-The password field is excluded from query results by the model's `select: false` setting.
+#### `401 Unauthorized`
 
-#### `400 Bad Request`
-
-Returned when one or more request fields fail validation:
-
-```json
+```jsonc
 {
-  "errors": [
-    {
-      "msg": "Invalid Email"
-    }
-  ]
+  "message": "Unauthorized" // Returned for a missing, invalid, expired, or blacklisted token.
 }
 ```
 
-Returned when a captain with the provided email already exists:
+## `GET /captains/logout`
 
-```json
+Blacklists the authenticated captain's current token and clears the `token` cookie.
+
+### Authentication
+
+Send the JWT in the same `Authorization: Bearer <token>` header or `token` cookie used for `/captains/profile`.
+
+### Request body
+
+No request body is required.
+
+### Responses
+
+#### `200 OK`
+
+```jsonc
 {
-  "message": "Captain already exist"
+  "message": "Logout successfully"
 }
 ```
 
-### Currently unavailable routes
+The blacklist entry expires after 24 hours.
 
-The captain login, profile, and logout route implementations are present as commented code and are not currently registered by the router. The following endpoints are therefore not available until they are enabled:
+#### `401 Unauthorized`
 
-- `POST /captains/login`
-- `GET /captains/profile`
-- `GET /captains/logout`
+```jsonc
+{
+  "message": "Unauthorized" // Returned for a missing, invalid, expired, or blacklisted token.
+}
+```
